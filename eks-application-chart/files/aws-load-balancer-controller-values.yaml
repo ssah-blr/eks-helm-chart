@@ -1,0 +1,16 @@
+{{- $awslb := .Values.awsLoadBalancerController | default dict }}
+clusterName: {{ $awslb.clusterName | default .Values.eksClusterName | quote }}
+region: {{ .Values.region | quote }}
+# Set explicitly so the controller does not fall back to EC2 IMDS (unreachable
+# from pods with the default IMDSv2 hop limit of 1).
+vpcId: {{ $awslb.vpcId | default .Values.network.vpcId | quote }}
+
+serviceAccount:
+  create: true
+{{- $roleArn := ($awslb.serviceAccount | default dict).roleArn | default "" }}
+{{- if $roleArn }}
+  # Optional IRSA role. Not needed when EKS Pod Identity is used (default:
+  # eks-cluster-chart provisions a PodIdentityAssociation for this SA).
+  annotations:
+    eks.amazonaws.com/role-arn: {{ $roleArn | quote }}
+{{- end }}

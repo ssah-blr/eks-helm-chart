@@ -1,0 +1,89 @@
+# EKS Pod Identity resources for the AWS Load Balancer Controller.
+# Applied to the management cluster (Crossplane) via helm-any-resource-chart.
+{{- $providerConfigRef := .Values.providerConfigRef | default dict }}
+{{- $providerConfigName := $providerConfigRef.name | default "default" }}
+
+- apiVersion: iam.aws.upbound.io/v1beta1
+  kind: Policy
+  metadata:
+    name: {{ .Values.eksClusterName }}-aws-lb-controller-policy
+    labels:
+      eks-cluster: {{ .Values.eksClusterName | quote }}
+    annotations:
+      argocd.argoproj.io/sync-wave: "0"
+      argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  spec:
+    deletionPolicy: {{ .Values.deletionPolicy | default "Delete" | quote }}
+    providerConfigRef:
+      name: {{ $providerConfigName | quote }}
+    forProvider:
+      policy: |
+{{ .Files.Get "files/aws-lb-controller-iam-policy.json" | indent 8 }}
+
+- apiVersion: iam.aws.upbound.io/v1beta1
+  kind: Role
+  metadata:
+    name: {{ .Values.eksClusterName }}-aws-lb-controller-role
+    labels:
+      eks-cluster: {{ .Values.eksClusterName | quote }}
+      role-type: pod-identity
+    annotations:
+      argocd.argoproj.io/sync-wave: "0"
+      argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  spec:
+    deletionPolicy: {{ .Values.deletionPolicy | default "Delete" | quote }}
+    providerConfigRef:
+      name: {{ $providerConfigName | quote }}
+    forProvider:
+      assumeRolePolicy: |
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "pods.eks.amazonaws.com"
+              },
+              "Action": [
+                "sts:AssumeRole",
+                "sts:TagSession"
+              ]
+            }
+          ]
+        }
+
+- apiVersion: iam.aws.upbound.io/v1beta1
+  kind: RolePolicyAttachment
+  metadata:
+    name: {{ .Values.eksClusterName }}-aws-lb-controller-policy-attachment
+    annotations:
+      argocd.argoproj.io/sync-wave: "1"
+      argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  spec:
+    deletionPolicy: {{ .Values.deletionPolicy | default "Delete" | quote }}
+    providerConfigRef:
+      name: {{ $providerConfigName | quote }}
+    forProvider:
+      policyArnRef:
+        name: {{ .Values.eksClusterName }}-aws-lb-controller-policy
+      roleRef:
+        name: {{ .Values.eksClusterName }}-aws-lb-controller-role
+
+- apiVersion: eks.aws.upbound.io/v1beta1
+  kind: PodIdentityAssociation
+  metadata:
+    name: {{ .Values.eksClusterName }}-aws-lb-controller
+    annotations:
+      argocd.argoproj.io/sync-wave: "2"
+      argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  spec:
+    deletionPolicy: {{ .Values.deletionPolicy | default "Delete" | quote }}
+    providerConfigRef:
+      name: {{ $providerConfigName | quote }}
+    forProvider:
+      region: {{ .Values.region | quote }}
+      clusterName: {{ .Values.eksClusterName }}
+      namespace: kube-system
+      serviceAccount: aws-load-balancer-controller
+      roleArnRef:
+        name: {{ .Values.eksClusterName }}-aws-lb-controller-role

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: eks-application-chart
+description: A Helm chart for Argocd to install Clusters and Applications
+type: application
+version: 0.1.0
+appVersion: "1.16.0"

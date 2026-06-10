@@ -1,0 +1,75 @@
+{{- if .Values.eks.managedNodeGroup.enabled }}
+apiVersion: eks.aws.upbound.io/v1beta2
+kind: NodeGroup
+metadata:
+  name: {{ .Values.eksClusterName }}-{{ .Values.eks.managedNodeGroup.name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+  forProvider:
+    region: {{ .Values.region | quote }}
+    # Literal name avoids CannotResolveResourceReferences while the Cluster MR
+    # is still provisioning (clusterNameRef waits for status.atProvider.id).
+    clusterName: {{ .Values.eksClusterName | quote }}
+    nodeRoleArnRef:
+      name: {{ .Values.eksClusterName }}-node-role
+    subnetIds:
+{{ .Values.network.privateSubnets | toYaml | nindent 6 }}
+    instanceTypes:
+{{ .Values.eks.managedNodeGroup.instanceTypes | toYaml | nindent 6 }}
+    capacityType: {{ .Values.eks.managedNodeGroup.capacityType | quote }}
+    scalingConfig:
+      desiredSize: {{ .Values.eks.managedNodeGroup.desiredSize }}
+      minSize: {{ .Values.eks.managedNodeGroup.minSize }}
+      maxSize: {{ .Values.eks.managedNodeGroup.maxSize }}
+    tags:
+{{- include "eks-cluster-chart.awsTags" . | nindent 6 }}
+{{- with .Values.eks.managedNodeGroup.labels }}
+    labels:
+{{ toYaml . | nindent 6 }}
+{{- end }}
+{{- with .Values.eks.managedNodeGroup.taint }}
+    taint:
+{{ toYaml . | nindent 6 }}
+{{- end }}
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+{{- end }}
+{{- range .Values.eks.additionalNodeGroups }}
+---
+apiVersion: eks.aws.upbound.io/v1beta2
+kind: NodeGroup
+metadata:
+  name: {{ $.Values.eksClusterName }}-{{ .name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  providerConfigRef:
+    name: {{ $.Values.providerConfigRef.name }}
+  forProvider:
+    region: {{ $.Values.region | quote }}
+    clusterName: {{ $.Values.eksClusterName | quote }}
+    nodeRoleArnRef:
+      name: {{ $.Values.eksClusterName }}-node-role
+    subnetIds:
+{{ $.Values.network.privateSubnets | toYaml | nindent 6 }}
+    instanceTypes:
+{{ .instanceTypes | toYaml | nindent 6 }}
+    capacityType: {{ .capacityType | default "ON_DEMAND" | quote }}
+    scalingConfig:
+      desiredSize: {{ .desiredSize }}
+      minSize: {{ .minSize }}
+      maxSize: {{ .maxSize }}
+    tags:
+{{- include "eks-cluster-chart.awsTags" $ | nindent 6 }}
+{{- with .labels }}
+    labels:
+{{ toYaml . | nindent 6 }}
+{{- end }}
+{{- with .taint }}
+    taint:
+{{ toYaml . | nindent 6 }}
+{{- end }}
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" $ }}
+{{- end }}

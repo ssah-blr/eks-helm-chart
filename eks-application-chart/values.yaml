@@ -1,0 +1,54 @@
+# Git source — set by root chart (values.yaml applications.*) via ApplicationSets.
+repoURL: ""
+targetRevision: ""
+
+# Set by root chart (values.yaml) via ApplicationSets.
+publicAccessCidr: ""
+region: ""
+
+# Passed to eks-cluster-chart — Delete removes AWS resources on uninstall.
+deletionPolicy: Delete
+
+clusterName: ""
+awsAccount: ""
+team: ""
+environment: ""
+createEksCluster:
+  enabled: false
+
+eksClusterName: ""
+
+network:
+  vpcId: ""
+  privateSubnets: []
+
+# EKS cluster shape lives in files/eks-cluster-chart-values.yaml (valuesObject).
+# Version pins live in values/values.yaml ($values ref) — see eks-cluster-provision.yaml.
+# Workload app config (karpenter, externalDns, argocdBootstrap, etc.) lives in files/*-values.yaml.
+
+# Platform app toggles. Cluster configs override per cluster; during cluster
+# provision (createEksCluster) the appEnabled helper suppresses rendering until
+# eks-platform-apps takes over from cluster-secret labels.
+apps:
+  createEksCluster:
+    enabled: false
+  pythonApp:
+    enabled: false
+  metricsServer:
+    enabled: false
+  kyvernoPolicies:
+    enabled: false
+  keda:
+    enabled: false
+  prometheus:
+    enabled: false
+  crossplaneAwsControlPlane:
+    enabled: false
+  karpenter:
+    enabled: false
+  externalDns:
+    enabled: false
+  awsLoadBalancerController:
+    enabled: false
+  argocdBootstrap:
+    enabled: false

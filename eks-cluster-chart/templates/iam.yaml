@@ -1,0 +1,111 @@
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: Role
+metadata:
+  name: {{ .Values.eksClusterName }}-cluster-role
+  labels:
+    eks-cluster: {{ .Values.eksClusterName | quote }}
+    role-type: cluster
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+  forProvider:
+    assumeRolePolicy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "eks.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: RolePolicyAttachment
+metadata:
+  name: {{ .Values.eksClusterName }}-cluster-policy
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+  forProvider:
+    policyArn: arn:aws:iam::aws:policy/AmazonEKSClusterPolicy
+    roleRef:
+      name: {{ .Values.eksClusterName }}-cluster-role
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: Role
+metadata:
+  name: {{ .Values.eksClusterName }}-node-role
+  labels:
+    eks-cluster: {{ .Values.eksClusterName | quote }}
+    role-type: node
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+  forProvider:
+    assumeRolePolicy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "ec2.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: RolePolicyAttachment
+metadata:
+  name: {{ .Values.eksClusterName }}-worker-node-policy
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+  forProvider:
+    policyArn: arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy
+    roleRef:
+      name: {{ .Values.eksClusterName }}-node-role
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: RolePolicyAttachment
+metadata:
+  name: {{ .Values.eksClusterName }}-cni-policy
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+  forProvider:
+    policyArn: arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy
+    roleRef:
+      name: {{ .Values.eksClusterName }}-node-role
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: RolePolicyAttachment
+metadata:
+  name: {{ .Values.eksClusterName }}-ecr-readonly-policy
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+  forProvider:
+    policyArn: arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly
+    roleRef:
+      name: {{ .Values.eksClusterName }}-node-role

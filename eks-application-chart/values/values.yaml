@@ -1,0 +1,47 @@
+# Chart versions, Crossplane providers, and platform version pins.
+# Loaded via valueFiles in ApplicationSets; templates reference e.g.
+# {{ .Values.keda.charttargetRevision }}.
+
+eks:
+  version: "1.32"
+  addonVersions:
+    vpc-cni: "v1.21.1-eksbuild.7"
+    kube-proxy: "v1.32.13-eksbuild.5"
+    coredns: "v1.11.4-eksbuild.33"
+    eks-pod-identity-agent: "v1.3.10-eksbuild.3"
+
+crossplane:
+  chartTargetRevision: "1.20.0"
+  imageTag: v1.20.0
+  providerTag: v1.23.1
+  kubernetesProviderTag: v0.14.1
+  providers:
+    - provider-aws-ec2
+    - provider-aws-eks
+    - provider-aws-iam
+
+metricsServer:
+  charttargetRevision: 3.13.0
+
+kyvernoPolicies:
+  charttargetRevision: 3.7.1
+  policiestargetRevision: v1.2.2
+
+keda:
+  charttargetRevision: 2.19.0
+  imageTag: 2.19.0
+
+prometheus:
+  charttargetRevision: 82.12.0
+
+karpenter:
+  charttargetRevision: "1.2.0"
+
+externalDns:
+  charttargetRevision: "1.15.0"
+
+awsLoadBalancerController:
+  charttargetRevision: "1.11.0"
+
+argocdBootstrap:
+  charttargetRevision: "7.8.5"

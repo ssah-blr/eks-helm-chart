@@ -1,0 +1,28 @@
+---
+description: Helm template rules
+globs:
+  - "**/templates/**/*.yaml"
+  - "**/templates/**/*.tpl"
+  - "**/values*.yaml"
+  - "**/values/**/*.yaml"
+alwaysApply: false
+---
+
+For Helm templates:
+- Use `_helpers.tpl` for names, labels, annotations, selectors, and reusable logic.
+- Use `include`, `nindent`, `toYaml`, `default`, `required`, `with`, `range`, and `tpl` correctly.
+- Every optional component must support `.Values.<component>.enabled` or the appropriate values-driven enabled flag.
+- Avoid nil pointer risks by checking parent objects before accessing nested fields.
+- Avoid complex nested logic inside YAML templates.
+- Quote strings that may contain special characters.
+- Use `---` between Kubernetes resources.
+- Keep generated YAML valid and readable.
+- Prefer common labels:
+  - app.kubernetes.io/name
+  - app.kubernetes.io/instance
+  - app.kubernetes.io/managed-by
+  - app.kubernetes.io/component
+  - app.kubernetes.io/part-of
+- Validate with:
+  - `helm lint`
+  - `helm template`

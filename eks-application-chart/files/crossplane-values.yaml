@@ -1,0 +1,25 @@
+image:
+  tag: {{ .Values.crossplane.imageTag }}
+
+resourcesCrossplane:
+  limits:
+    cpu: 150m
+    memory: 256Mi
+  requests:
+    cpu: 10m
+    memory: 20Mi
+
+resourcesRBACManager:
+  limits:
+    cpu: 150m
+    memory: 256Mi
+  requests:
+    cpu: 10m
+    memory: 20Mi
+
+metrics:
+  enabled: true
+
+crossplane:
+  labels:
+    app.kubernetes.io/name: crossplane

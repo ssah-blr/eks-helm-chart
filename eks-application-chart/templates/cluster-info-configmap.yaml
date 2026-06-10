@@ -1,0 +1,16 @@
+{{- if not .Values.createEksCluster.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-info-{{ .Values.clusterName }}
+  namespace: argocd
+data:
+  clusterName: {{ .Values.clusterName | quote }}
+  {{- if .Values.awsAccount }}
+  awsAccount: {{ .Values.awsAccount | quote }}
+  {{- end }}
+  {{- if .Values.team }}
+  team: {{ .Values.team | quote }}
+  {{- end }}
+  environment: {{ .Values.environment | quote }}
+{{- end }}

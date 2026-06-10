@@ -1,0 +1,42 @@
+{{- if include "eks-application-chart.appEnabled" (dict "key" "crossplaneAwsControlPlane" "root" .) }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crossplane-aws-controlplane
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-90"
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crossplane-system
+  sources:
+    - repoURL: https://charts.crossplane.io/stable
+      chart: crossplane
+      targetRevision: {{ .Values.crossplane.chartTargetRevision | quote }}
+      helm:
+        releaseName: crossplane
+        valuesObject:
+          {{ include "common.getFileValues" (dict "context" . "path" "files/crossplane-values.yaml") | nindent 10 }}
+
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: helm-any-resource-chart
+      helm:
+        releaseName: helm-any-resource-chart
+        valuesObject:
+          resources:
+            {{ include "common.getFileValues" (dict "context" . "path" "files/crossplane-providers-values.yaml") | nindent 12 }}
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - Validate=true
+      - PruneLast=true
+{{- end }}

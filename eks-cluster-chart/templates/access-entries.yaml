@@ -1,0 +1,62 @@
+{{/*
+EKS access entries — IAM principal to Kubernetes API access.
+
+For each entry in eks.accessEntries.entries this template creates:
+  1. AccessEntry       (wave 4) — registers the IAM principal on the cluster
+  2. AccessPolicyAssociation (wave 5) — binds an AWS cluster access policy
+
+Without an access entry, IAM principals cannot list Kubernetes objects in the
+EKS console or authenticate via kubectl, even if they can see cluster metadata
+in AWS.
+
+Default (eks-application-chart/values.yaml): IAM user "admin" in the cluster
+awsAccount receives AmazonEKSClusterAdminPolicy at cluster scope — required
+for kubectl, the EKS console Nodes tab, and Argo CD cluster registration.
+
+principalArn is built from awsAccount + principalUser when not set explicitly.
+*/}}
+{{- if .Values.eks.accessEntries.enabled }}
+{{- range .Values.eks.accessEntries.entries }}
+{{- $principalArn := .principalArn | default (printf "arn:aws:iam::%s:user/%s" ($.Values.awsAccount | toString) (.principalUser | default "admin")) }}
+---
+apiVersion: eks.aws.upbound.io/v1beta1
+kind: AccessEntry
+metadata:
+  name: {{ $.Values.eksClusterName }}-{{ .name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" $ }}
+  providerConfigRef:
+    name: {{ $.Values.providerConfigRef.name }}
+  forProvider:
+    clusterNameRef:
+      name: {{ $.Values.eksClusterName }}
+    principalArn: {{ $principalArn | quote }}
+    region: {{ $.Values.region | quote }}
+    type: STANDARD
+---
+apiVersion: eks.aws.upbound.io/v1beta1
+kind: AccessPolicyAssociation
+metadata:
+  name: {{ $.Values.eksClusterName }}-{{ .name }}-policy
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" $ }}
+  providerConfigRef:
+    name: {{ $.Values.providerConfigRef.name }}
+  forProvider:
+    clusterNameRef:
+      name: {{ $.Values.eksClusterName }}
+    principalArn: {{ $principalArn | quote }}
+    policyArn: {{ .policyArn | quote }}
+    region: {{ $.Values.region | quote }}
+    accessScope:
+      type: {{ .accessScope.type | quote }}
+{{- if eq .accessScope.type "namespace" }}
+      namespaces:
+{{ toYaml .accessScope.namespaces | nindent 8 }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,28 @@
+# Your current public IP (/32). Used for EKS API endpoint access when
+# eks.endpointPublicAccess is true. Update this one value when your IP changes.
+publicAccessCidr: "x.x.x.x/32"
+
+# Default AWS region for the management cluster (Rancher Desktop). Passed to
+# rancher-local-app via rancher-local ApplicationSet. Required while
+# argocdBootstrap is enabled: sets AWS_REGION on the Argo CD controller and
+# server so argocd-k8s-auth can obtain EKS tokens. Crossplane does not use this
+# — credentials come from the aws-secret mount. EKS workload clusters use their
+# own region from eks-clusters-config/*.yaml. Override via
+# eks-application-chart argocdBootstrap.awsAuth.region if preferred.
+region: ap-south-1
+
+global:
+  labels:
+    app: cluster-app
+    managed-by: argocd
+
+  annotations:
+    owner: sre-team
+    contact: sre-team@example.com
+
+applications:
+  defaultNamespace: argocd
+  # Git source for this repo — bootstrap app, ApplicationSets, and child apps.
+  repoURL: https://github.com/ssah-blr/eks-helm-chart.git
+  targetRevision: main
+  path: eks-application-chart

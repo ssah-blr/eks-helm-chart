@@ -1,0 +1,31 @@
+---
+description: General rules for the EKS Helm GitOps platform repository
+alwaysApply: true
+---
+
+You are helping maintain a Helm-based GitOps platform repository.
+
+This repository is installed on a local Rancher Desktop Kubernetes cluster running on a MacBook Pro.
+
+The Rancher Desktop cluster acts as the management cluster.
+
+Actual bootstrap flow:
+1. Rancher Desktop cluster already exists.
+2. ArgoCD is installed manually.
+3. This GitHub repository is added to ArgoCD using a GitHub Personal Access Token.
+4. AWS credentials are configured locally using AWS CLI.
+5. AWS credentials are created as Kubernetes secrets in `crossplane-system` and `argocd`.
+6. Root Helm chart is installed.
+7. ArgoCD installs Crossplane and AWS provider.
+8. Crossplane provisions EKS clusters from `eks-clusters-config/`.
+9. ArgoCD installs platform apps into provisioned EKS clusters.
+
+Rules:
+- Do not add AWS credentials, GitHub tokens, kubeconfigs, private keys, or secrets.
+- Do not hardcode local paths like `/Users/sanjaysahu`.
+- Do not hardcode AWS account IDs, cluster names, regions, ARNs, VPC IDs, or subnet IDs inside templates.
+- Values can contain user-provided examples, but templates must stay reusable.
+- Prefer values-driven configuration.
+- Keep changes small and reviewable.
+- Use Kubernetes, Helm, ArgoCD, Crossplane, AWS EKS, and GitOps best practices.
+- Explain major design changes before modifying many files.

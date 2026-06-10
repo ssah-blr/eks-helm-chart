@@ -1,0 +1,18 @@
+{{- $karpenter := .Values.karpenter | default dict }}
+{{- $settings := $karpenter.settings | default dict }}
+{{- $sa := $karpenter.serviceAccount | default dict }}
+settings:
+  clusterName: {{ $settings.clusterName | default .Values.clusterName | quote }}
+  clusterEndpoint: {{ $settings.clusterEndpoint | default "" | quote }}
+{{- $interruptionQueue := $settings.interruptionQueue | default "" }}
+{{- if $interruptionQueue }}
+  interruptionQueue: {{ $interruptionQueue | quote }}
+{{- end }}
+
+serviceAccount:
+  create: true
+{{- $roleArn := $sa.roleArn | default "" }}
+{{- if $roleArn }}
+  annotations:
+    eks.amazonaws.com/role-arn: {{ $roleArn | quote }}
+{{- end }}

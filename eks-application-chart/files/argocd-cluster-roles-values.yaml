@@ -1,0 +1,60 @@
+# RBAC for provider-kubernetes on the management cluster.
+# Cluster-scoped roles are shared across all EKS cluster charts.
+
+- apiVersion: rbac.authorization.k8s.io/v1
+  kind: ClusterRole
+  metadata:
+    name: provider-kubernetes-eks-cluster-read
+    annotations:
+      argocd.argoproj.io/sync-wave: "7"
+  rules:
+    - apiGroups: ["eks.aws.upbound.io"]
+      resources:
+        - clusters
+        - nodegroups
+        - addons
+        - accesspolicyassociations
+      verbs: ["get", "list", "watch"]
+
+- apiVersion: rbac.authorization.k8s.io/v1
+  kind: ClusterRoleBinding
+  metadata:
+    name: provider-kubernetes-eks-cluster-read
+    annotations:
+      argocd.argoproj.io/sync-wave: "7"
+  roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: provider-kubernetes-eks-cluster-read
+  subjects:
+    - apiGroup: rbac.authorization.k8s.io
+      kind: Group
+      name: system:serviceaccounts:crossplane-system
+
+- apiVersion: rbac.authorization.k8s.io/v1
+  kind: Role
+  metadata:
+    name: provider-kubernetes-argocd-secrets
+    namespace: argocd
+    annotations:
+      argocd.argoproj.io/sync-wave: "7"
+  rules:
+    - apiGroups: [""]
+      resources: ["secrets"]
+      verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+- apiVersion: rbac.authorization.k8s.io/v1
+  kind: RoleBinding
+  metadata:
+    name: provider-kubernetes-argocd-secrets
+    namespace: argocd
+    annotations:
+      argocd.argoproj.io/sync-wave: "7"
+  roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: Role
+    name: provider-kubernetes-argocd-secrets
+  subjects:
+    - apiGroup: rbac.authorization.k8s.io
+      kind: Group
+      name: system:serviceaccounts:crossplane-system

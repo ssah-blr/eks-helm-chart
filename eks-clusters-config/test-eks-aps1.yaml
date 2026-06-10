@@ -1,0 +1,41 @@
+# Example cluster config — replace masked awsAccount, vpcId, and subnet IDs with your own values.
+enabled: false
+
+eksClusterName: test-eks-aps1
+clusterName: test-eks-aps1
+awsAccount: "1915******56"
+region: ap-south-1
+
+createEksCluster: true
+
+network:
+  vpcId: vpc-0f51af68a****3197
+  privateSubnets:
+    - subnet-0bed7ef0****9c5c
+    - subnet-0e01037b****e28d
+    - subnet-0ef68832****ad67
+
+team: sre
+environment: dev
+
+apps:
+  metricsServer:
+    enabled: true
+  kyvernoPolicies:
+    enabled: true
+  keda:
+    enabled: false
+  prometheus:
+    enabled: true
+  pythonApp:
+    enabled: false
+  karpenter:
+    enabled: false
+  awsLoadBalancerController:
+    enabled: true
+  externalDns:
+    enabled: false
+  argocdBootstrap:
+    enabled: false
+  crossplaneAwsControlPlane:
+    enabled: false

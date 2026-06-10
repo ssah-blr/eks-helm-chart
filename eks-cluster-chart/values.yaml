@@ -1,0 +1,79 @@
+# Scaffolding only. Runtime values are supplied by eks-application-chart
+# (eks-cluster-provision Application) or cluster-specific overrides.
+
+deletionPolicy: Delete
+
+eksClusterName: ""
+clusterName: ""
+awsAccount: ""
+region: ""
+# Propagated as AWS tags (team, environment, eksClusterName) on the EKS cluster,
+# node groups, security groups, and EC2 instances launched by node groups.
+team: ""
+environment: ""
+
+network:
+  vpcId: ""
+  privateSubnets: []
+
+# App toggles from eks-application-chart (stamped on Argo CD cluster secret).
+apps: {}
+
+providerConfigRef:
+  name: ""
+
+argocdClusterRegister:
+  kubernetesProviderConfigRef: ""
+  argocdNamespace: ""
+
+eks:
+  version: ""
+  endpointPrivateAccess: false
+  endpointPublicAccess: false
+  publicAccessCidrs: []
+
+  # Defaults supplied by eks-application-chart/values.yaml at deploy time.
+  managedNodeGroup:
+    enabled: false
+    name: default
+    instanceTypes: []
+    capacityType: ON_DEMAND
+    desiredSize: 0
+    minSize: 0
+    maxSize: 0
+    labels: {}
+    taint: []
+
+  additionalNodeGroups: []
+
+  addons:
+    enabled: false
+    # name: metadata suffix; addonName: AWS EKS addon identifier.
+    # Omit enabled (or set true) for required addons; set enabled: false to skip.
+    items:
+      - name: vpc-cni
+        addonName: vpc-cni
+        version: ""
+        serviceAccountRoleArn: ""
+      - name: kube-proxy
+        addonName: kube-proxy
+        version: ""
+      - name: coredns
+        addonName: coredns
+        version: ""
+      - name: pod-identity-agent
+        addonName: eks-pod-identity-agent
+        enabled: false
+        version: ""
+
+  # EKS access entries map IAM principals to Kubernetes API access on the cluster.
+  # Each entry creates an AccessEntry + AccessPolicyAssociation (sync waves 4–5).
+  # Defaults are in eks-application-chart/values.yaml; fields per entry:
+  #   name          — suffix for Crossplane resource names ({cluster}-{name})
+  #   principalUser — IAM user name; ARN is arn:aws:iam::{awsAccount}:user/{name}
+  #   principalArn  — optional full ARN; overrides principalUser + awsAccount
+  #   policyArn     — AWS managed cluster access policy
+  #   accessScope   — type: cluster | namespace; namespaces when type is namespace
+  accessEntries:
+    enabled: false
+    entries: []

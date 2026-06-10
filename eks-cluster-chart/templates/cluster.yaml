@@ -1,0 +1,42 @@
+apiVersion: eks.aws.upbound.io/v1beta2
+kind: Cluster
+metadata:
+  name: {{ .Values.eksClusterName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    team: {{ .Values.team | quote }}
+    environment: {{ .Values.environment | quote }}
+    aws-account: {{ .Values.awsAccount | quote }}
+spec:
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+  forProvider:
+    region: {{ .Values.region | quote }}
+    version: {{ .Values.eks.version | quote }}
+    tags:
+{{- include "eks-cluster-chart.awsTags" . | nindent 6 }}
+
+    roleArnRef:
+      name: {{ .Values.eksClusterName }}-cluster-role
+
+    accessConfig:
+      authenticationMode: API_AND_CONFIG_MAP
+      bootstrapClusterCreatorAdminPermissions: true
+
+    vpcConfig:
+      endpointPrivateAccess: {{ .Values.eks.endpointPrivateAccess }}
+      endpointPublicAccess: {{ .Values.eks.endpointPublicAccess }}
+{{- if and .Values.eks.endpointPublicAccess .Values.eks.publicAccessCidrs }}
+
+      publicAccessCidrs:
+{{ .Values.eks.publicAccessCidrs | toYaml | nindent 8 }}
+{{- end }}
+
+      securityGroupIdRefs:
+        - name: {{ .Values.eksClusterName }}-controlplane-sg
+
+      subnetIds:
+{{ .Values.network.privateSubnets | toYaml | nindent 8 }}
+
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}

@@ -1,0 +1,9 @@
+enabled: true
+
+# Management cluster (Rancher Desktop): Crossplane + Argo CD self-management only.
+# Workload platform apps are deployed to EKS clusters via eks-platform-apps.
+apps:
+  crossplaneAwsControlPlane:
+    enabled: true
+  argocdBootstrap:
+    enabled: true

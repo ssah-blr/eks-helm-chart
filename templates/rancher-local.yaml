@@ -1,0 +1,93 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: rancher-local
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+
+  syncPolicy:
+    applicationsSync: sync
+    preserveResourcesOnDeletion: false
+
+  generators:
+    - list:
+        elements:
+{{- $localElements := include "common.clusterElements" . | trim -}}
+{{- if $localElements }}
+{{ $localElements | nindent 10 }}
+{{- else }}
+          []
+{{- end }}
+
+  template:
+    metadata:
+      name: 'rancher-local-app-{{`{{ .clustername }}`}}'
+      labels:
+        {{- include "common.labels" . | nindent 8 }}
+        app.kubernetes.io/component: rancher-local
+        team: '{{`{{ .team }}`}}'
+        aws-account: '{{`{{ .awsAccount }}`}}'
+        environment: '{{`{{ .environment }}`}}'
+      annotations:
+        {{- include "common.annotations" . | nindent 8 }}
+
+    spec:
+      project: default
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: {{ .Values.applications.defaultNamespace }}
+
+      source:
+        repoURL: {{ .Values.applications.repoURL }}
+        targetRevision: {{ .Values.applications.targetRevision }}
+        path: eks-application-chart
+        helm:
+          releaseName: 'rancher-local-app-{{`{{ .clustername }}`}}'
+          valueFiles:
+            - values/values.yaml
+          values: |
+            clusterName: '{{`{{ .clustername }}`}}'
+            awsAccount: '{{`{{ .awsAccount }}`}}'
+            region: {{ .Values.region | quote }}
+            team: '{{`{{ .team }}`}}'
+            environment: '{{`{{ .environment }}`}}'
+            repoURL: {{ .Values.applications.repoURL | quote }}
+            targetRevision: {{ .Values.applications.targetRevision | quote }}
+
+            createEksCluster:
+              enabled: false
+
+            network:
+              vpcId: '{{`{{ .vpcId }}`}}'
+              privateSubnets: {{`{{ mustFromJson .privateSubnets | toJson }}`}}
+
+            apps:
+              pythonApp:
+                enabled: {{`{{ .pythonAppEnabled }}`}}
+              metricsServer:
+                enabled: {{`{{ .metricsServerEnabled }}`}}
+              kyvernoPolicies:
+                enabled: {{`{{ .kyvernoPoliciesEnabled }}`}}
+              keda:
+                enabled: {{`{{ .kedaEnabled }}`}}
+              prometheus:
+                enabled: {{`{{ .prometheusEnabled }}`}}
+              crossplaneAwsControlPlane:
+                enabled: {{`{{ .crossplaneAwsControlPlaneEnabled }}`}}
+              karpenter:
+                enabled: {{`{{ .karpenterEnabled }}`}}
+              externalDns:
+                enabled: {{`{{ .externalDnsEnabled }}`}}
+              awsLoadBalancerController:
+                enabled: {{`{{ .awsLoadBalancerControllerEnabled }}`}}
+              argocdBootstrap:
+                enabled: {{`{{ .argocdBootstrapEnabled }}`}}
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+          allowEmpty: false

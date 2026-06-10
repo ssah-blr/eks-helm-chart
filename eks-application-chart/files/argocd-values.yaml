@@ -1,0 +1,200 @@
+{{- $argocdBootstrap := .Values.argocdBootstrap | default dict }}
+{{- $awsAuth := $argocdBootstrap.awsAuth | default dict }}
+{{- $ingress := ($argocdBootstrap.server | default dict).ingress | default dict }}
+global:
+  domain: {{ $ingress.hostname | default "argocd.example.com" | quote }}
+
+configs:
+  params:
+    server.insecure: false
+  cm:
+    # Crossplane CRs have no built-in Argo CD health check, so they default to
+    # "Healthy" even while AWS is still provisioning. Map the Crossplane
+    # Ready/Synced conditions to Argo CD health (Progressing/Degraded/Healthy).
+    # https://docs.crossplane.io/knowledge-base/integrations/argo-cd-crossplane/
+    resource.customizations: |
+      "*.upbound.io/*":
+        health.lua: |
+          health_status = {
+            status = "Progressing",
+            message = "Provisioning ..."
+          }
+
+          local function contains (table, val)
+            for i, v in ipairs(table) do
+              if v == val then
+                return true
+              end
+            end
+            return false
+          end
+
+          local has_no_status = {
+            "ProviderConfig",
+            "ProviderConfigUsage"
+          }
+
+          if obj.status == nil or next(obj.status) == nil and contains(has_no_status, obj.kind) then
+            health_status.status = "Healthy"
+            health_status.message = "Resource is up-to-date."
+            return health_status
+          end
+
+          if obj.status == nil or obj.status.conditions == nil then
+            if obj.kind == "ProviderConfig" and obj.status.users ~= nil then
+              health_status.status = "Healthy"
+              health_status.message = "Resource is in use."
+              return health_status
+            end
+            return health_status
+          end
+
+          -- Failures first: Ready can stay True while LastAsyncOperation is False
+          -- (e.g. CannotUpdateExternalResource when instanceTypes is immutable).
+          for i, condition in ipairs(obj.status.conditions) do
+            if condition.type == "LastAsyncOperation" and condition.status == "False" then
+              health_status.status = "Degraded"
+              health_status.message = condition.message
+              return health_status
+            end
+
+            if condition.type == "Synced" and condition.status == "False" then
+              health_status.status = "Degraded"
+              health_status.message = condition.message
+              return health_status
+            end
+          end
+
+          for i, condition in ipairs(obj.status.conditions) do
+            if condition.type == "Ready" and condition.status == "True" then
+              health_status.status = "Healthy"
+              health_status.message = "Resource is up-to-date."
+              return health_status
+            end
+          end
+
+          return health_status
+
+      "*.crossplane.io/*":
+        health.lua: |
+          health_status = {
+            status = "Progressing",
+            message = "Provisioning ..."
+          }
+
+          local function contains (table, val)
+            for i, v in ipairs(table) do
+              if v == val then
+                return true
+              end
+            end
+            return false
+          end
+
+          local has_no_status = {
+            "Composition",
+            "CompositionRevision",
+            "DeploymentRuntimeConfig",
+            "ControllerConfig",
+            "ProviderConfig",
+            "ProviderConfigUsage"
+          }
+
+          if obj.status == nil or next(obj.status) == nil and contains(has_no_status, obj.kind) then
+            health_status.status = "Healthy"
+            health_status.message = "Resource is up-to-date."
+            return health_status
+          end
+
+          if obj.status == nil or obj.status.conditions == nil then
+            if obj.kind == "ProviderConfig" and obj.status.users ~= nil then
+              health_status.status = "Healthy"
+              health_status.message = "Resource is in use."
+              return health_status
+            end
+            return health_status
+          end
+
+          for i, condition in ipairs(obj.status.conditions) do
+            if condition.type == "LastAsyncOperation" and condition.status == "False" then
+              health_status.status = "Degraded"
+              health_status.message = condition.message
+              return health_status
+            end
+
+            if condition.type == "Synced" and condition.status == "False" then
+              health_status.status = "Degraded"
+              health_status.message = condition.message
+              return health_status
+            end
+          end
+
+          for i, condition in ipairs(obj.status.conditions) do
+            if (condition.type == "Healthy" or condition.type == "Ready") and condition.status == "True" then
+              health_status.status = "Healthy"
+              health_status.message = "Resource is up-to-date."
+              return health_status
+            end
+          end
+
+          return health_status
+
+# The redis secret already exists (created by the initial `helm install` of
+# Argo CD). When Argo CD self-manages this chart, the init Job is rendered as
+# a sync hook and would be re-created on every sync, causing churn.
+redisSecretInit:
+  enabled: false
+
+server:
+  ingress:
+    enabled: {{ $ingress.enabled | default false }}
+{{- if ($ingress.enabled | default false) }}
+    ingressClassName: {{ $ingress.ingressClassName | default "" | quote }}
+    hostname: {{ $ingress.hostname | default "" | quote }}
+{{- end }}
+{{- if ($awsAuth.enabled | default true) }}
+  volumes:
+    - name: aws-credentials
+      secret:
+        secretName: {{ $awsAuth.secretName | default "aws-secret" | quote }}
+  volumeMounts:
+    - name: aws-credentials
+      mountPath: /app/config/aws
+      readOnly: true
+  env:
+    - name: AWS_SHARED_CREDENTIALS_FILE
+      value: /app/config/aws/credentials
+    - name: AWS_SDK_LOAD_CONFIG
+      value: "1"
+    - name: AWS_EC2_METADATA_DISABLED
+      value: "true"
+    - name: AWS_REGION
+      value: {{ $awsAuth.region | default .Values.region | quote }}
+    - name: AWS_DEFAULT_REGION
+      value: {{ $awsAuth.region | default .Values.region | quote }}
+    - name: AWS_STS_REGIONAL_ENDPOINTS
+      value: regional
+
+controller:
+  volumes:
+    - name: aws-credentials
+      secret:
+        secretName: {{ $awsAuth.secretName | default "aws-secret" | quote }}
+  volumeMounts:
+    - name: aws-credentials
+      mountPath: /app/config/aws
+      readOnly: true
+  env:
+    - name: AWS_SHARED_CREDENTIALS_FILE
+      value: /app/config/aws/credentials
+    - name: AWS_SDK_LOAD_CONFIG
+      value: "1"
+    - name: AWS_EC2_METADATA_DISABLED
+      value: "true"
+    - name: AWS_REGION
+      value: {{ $awsAuth.region | default .Values.region | quote }}
+    - name: AWS_DEFAULT_REGION
+      value: {{ $awsAuth.region | default .Values.region | quote }}
+    - name: AWS_STS_REGIONAL_ENDPOINTS
+      value: regional
+{{- end }}

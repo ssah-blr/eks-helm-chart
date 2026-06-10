@@ -1,0 +1,30 @@
+---
+description: Rules for EKS addons and platform applications
+globs:
+  - "eks-application-chart/**"
+  - "**/*karpenter*"
+  - "**/*kyverno*"
+  - "**/*metrics-server*"
+  - "**/*external-dns*"
+  - "**/*aws-load-balancer*"
+  - "**/*aws-lb*"
+  - "**/*prometheus*"
+  - "**/*keda*"
+alwaysApply: false
+---
+
+For EKS platform applications:
+- Each addon must be independently enable/disable-able from cluster config.
+- Support namespace override.
+- Support chart version override.
+- Support values file override.
+- Support service account annotations or Pod Identity configuration where applicable.
+- Do not hardcode IAM role ARNs.
+- Do not hardcode cluster names.
+- Prefer ArgoCD-compatible Application manifests.
+- Use sync-wave annotations where ordering matters.
+- Document IAM requirements in `docs/iam-permissions.md`.
+- For AWS Load Balancer Controller, support IAM policy and Pod Identity configuration.
+- For Karpenter, keep cluster name, interruption queue, and IAM dependencies values-driven.
+- For External DNS, keep domain filters and IAM settings values-driven.
+- For Prometheus, keep resource values configurable.

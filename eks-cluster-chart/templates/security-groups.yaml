@@ -1,0 +1,134 @@
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: {{ .Values.eksClusterName }}-controlplane-sg
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  forProvider:
+    region: {{ .Values.region | quote }}
+    description: Control plane API access
+    vpcId: {{ .Values.network.vpcId }}
+    tags:
+{{- include "eks-cluster-chart.awsTags" . | nindent 6 }}
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+
+{{- if and .Values.eks.endpointPublicAccess .Values.eks.publicAccessCidrs }}
+{{- range $i, $cidr := .Values.eks.publicAccessCidrs }}
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupIngressRule
+metadata:
+  name: {{ $.Values.eksClusterName }}-controlplane-sg-ingress-https-{{ $i }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" $ }}
+  forProvider:
+    region: {{ $.Values.region | quote }}
+    ipProtocol: tcp
+    fromPort: 443
+    toPort: 443
+    cidrIpv4: {{ $cidr | quote }}
+    securityGroupIdRef:
+      name: {{ $.Values.eksClusterName }}-controlplane-sg
+  providerConfigRef:
+    name: {{ $.Values.providerConfigRef.name }}
+{{- end }}
+{{- end }}
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupEgressRule
+metadata:
+  name: {{ .Values.eksClusterName }}-controlplane-sg-egress-all
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  forProvider:
+    region: {{ .Values.region | quote }}
+    ipProtocol: "-1"
+    cidrIpv4: "0.0.0.0/0"
+    securityGroupIdRef:
+      name: {{ .Values.eksClusterName }}-controlplane-sg
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: {{ .Values.eksClusterName }}-node-sg
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  forProvider:
+    region: {{ .Values.region | quote }}
+    description: Node group SG
+    vpcId: {{ .Values.network.vpcId }}
+    tags:
+{{- include "eks-cluster-chart.awsTags" . | nindent 6 }}
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupIngressRule
+metadata:
+  name: {{ .Values.eksClusterName }}-node-sg-ingress-self
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  forProvider:
+    region: {{ .Values.region | quote }}
+    ipProtocol: "-1"
+    referencedSecurityGroupIdRef:
+      name: {{ .Values.eksClusterName }}-node-sg
+    securityGroupIdRef:
+      name: {{ .Values.eksClusterName }}-node-sg
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupIngressRule
+metadata:
+  name: {{ .Values.eksClusterName }}-node-sg-ingress-controlplane
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  forProvider:
+    region: {{ .Values.region | quote }}
+    ipProtocol: tcp
+    fromPort: 0
+    toPort: 65535
+    referencedSecurityGroupIdRef:
+      name: {{ .Values.eksClusterName }}-controlplane-sg
+    securityGroupIdRef:
+      name: {{ .Values.eksClusterName }}-node-sg
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}
+
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupEgressRule
+metadata:
+  name: {{ .Values.eksClusterName }}-node-sg-egress-all
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" . }}
+  forProvider:
+    region: {{ .Values.region | quote }}
+    ipProtocol: "-1"
+    cidrIpv4: "0.0.0.0/0"
+    securityGroupIdRef:
+      name: {{ .Values.eksClusterName }}-node-sg
+  providerConfigRef:
+    name: {{ .Values.providerConfigRef.name }}

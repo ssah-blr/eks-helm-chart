@@ -1,0 +1,32 @@
+# eks-cluster-chart/templates/addons.yaml
+{{- if .Values.eks.addons.enabled }}
+{{- range .Values.eks.addons.items }}
+{{- if or (not (hasKey . "enabled")) .enabled }}
+---
+apiVersion: eks.aws.upbound.io/v1beta1
+kind: Addon
+metadata:
+  name: {{ $.Values.eksClusterName }}-{{ .name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  providerConfigRef:
+    name: {{ $.Values.providerConfigRef.name }}
+  forProvider:
+    region: {{ $.Values.region | quote }}
+    addonName: {{ .addonName | quote }}
+    clusterNameRef:
+      name: {{ $.Values.eksClusterName }}
+    resolveConflictsOnCreate: OVERWRITE
+    resolveConflictsOnUpdate: OVERWRITE
+{{- $version := .version | default (dig "addonVersions" .addonName "" $.Values.eks) }}
+{{- with $version }}
+    addonVersion: {{ . | quote }}
+{{- end }}
+{{- with .serviceAccountRoleArn }}
+    serviceAccountRoleArn: {{ . | quote }}
+{{- end }}
+  deletionPolicy: {{ include "eks-cluster-chart.deletionPolicy" $ }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,39 @@
+{{- if include "eks-application-chart.appEnabled" (dict "key" "awsLoadBalancerController" "root" .) }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-lb-controller-{{ .Values.clusterName }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "55"
+  labels:
+    app: aws-load-balancer-controller
+    team: {{ .Values.team | quote }}
+    environment: {{ .Values.environment | quote }}
+    aws-account: {{ .Values.awsAccount | quote }}
+spec:
+  project: default
+  source:
+    repoURL: https://aws.github.io/eks-charts
+    targetRevision: {{ .Values.awsLoadBalancerController.charttargetRevision }}
+    chart: aws-load-balancer-controller
+    helm:
+      releaseName: aws-load-balancer-controller-{{ .Values.clusterName }}
+      valuesObject:
+        {{- include "common.getFileValues" (dict "context" . "path" "files/aws-load-balancer-controller-values.yaml") | nindent 8 }}
+  destination:
+    name: {{ .Values.clusterName }}
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - Validate=true
+      - PrunePropagationPolicy=foreground
+      - CreateNamespace=true
+      - PruneLast=true
+      - ServerSideApply=true
+    {{- include "eks-application-chart.workloadRetry" . | nindent 4 }}
+{{- end }}

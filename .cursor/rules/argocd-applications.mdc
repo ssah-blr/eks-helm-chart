@@ -1,0 +1,24 @@
+---
+description: ArgoCD Application and ApplicationSet rules
+globs:
+  - "**/*argocd*"
+  - "**/*application*"
+  - "**/*applicationset*"
+  - "templates/**/*.yaml"
+  - "eks-application-chart/templates/**/*.yaml"
+alwaysApply: false
+---
+
+For ArgoCD resources:
+- Prefer ApplicationSet patterns for multi-cluster flows.
+- Do not use `dependsOn` unless the installed ArgoCD version explicitly supports the intended feature.
+- Prefer sync-wave annotations where ordering matters.
+- Crossplane must install before Crossplane-managed EKS resources.
+- EKS cluster provisioning must complete before platform apps are installed.
+- Platform apps should target clusters discovered through ArgoCD cluster secrets.
+- Use cluster secret labels for readiness gates where appropriate.
+- Avoid hardcoded cluster names.
+- Avoid hardcoded Git branches.
+- Avoid hardcoded repo URLs where values should be used.
+- Keep Applications and ApplicationSets GitOps-friendly.
+- Use retry/backoff for apps that may wait for EKS API or nodes to become ready.

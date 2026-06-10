@@ -1,0 +1,14 @@
+image:
+  keda:
+    tag: {{ .Values.keda.imageTag }}
+  metricsApiServer:
+    tag: {{ .Values.keda.imageTag }}
+  webhooks:
+    tag: {{ .Values.keda.imageTag }}
+  pullPolicy: IfNotPresent
+
+clusterName: {{ .Values.clusterName }}
+
+prometheus:
+  metricServer:
+    enabled: true

@@ -1,0 +1,40 @@
+---
+description: Rules for Crossplane EKS provisioning
+globs:
+  - "eks-cluster-chart/**"
+  - "eks-clusters-config/**"
+  - "**/*crossplane*"
+  - "**/*provider*"
+  - "**/*composition*"
+  - "**/*eks*"
+alwaysApply: false
+---
+
+This repository uses Crossplane to provision AWS EKS clusters from the Rancher Desktop management cluster.
+
+Rules:
+- EKS clusters must be declared from files under `eks-clusters-config/`.
+- Do not hardcode AWS credentials.
+- Assume credentials exist in Kubernetes secret `aws-secret`.
+- Keep ProviderConfig reusable.
+- Prefer Upbound AWS providers.
+- Avoid duplicate ProviderConfig resources unless explicitly needed.
+- Do not hardcode AWS account IDs, regions, cluster names, VPC IDs, subnet IDs, or IAM role ARNs in templates.
+- Cluster-specific values must come from cluster config files.
+- EKS resources should support:
+  - cluster name
+  - region
+  - Kubernetes version
+  - endpoint public access CIDR
+  - VPC ID
+  - private subnet IDs
+  - managed node groups
+  - addons
+  - access entries
+  - security groups
+- Node groups must be values-driven.
+- Access entries must be values-driven.
+- Addons must be values-driven.
+- Avoid destructive changes unless explicitly requested.
+- ArgoCD cluster registration secret must be created only after the EKS API endpoint is available.
+- If using provider-kubernetes `Object`, ensure generated manifests are complete and patch targets exist.

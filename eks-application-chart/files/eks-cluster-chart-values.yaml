@@ -1,0 +1,68 @@
+eksClusterName: {{ .Values.eksClusterName | quote }}
+clusterName: {{ .Values.clusterName | default .Values.eksClusterName | quote }}
+awsAccount: {{ .Values.awsAccount | quote }}
+region: {{ .Values.region | quote }}
+team: {{ .Values.team | quote }}
+environment: {{ .Values.environment | quote }}
+deletionPolicy: {{ .Values.deletionPolicy | default "Delete" | quote }}
+eks:
+  endpointPrivateAccess: true
+  endpointPublicAccess: true
+{{- if .Values.publicAccessCidr }}
+  publicAccessCidrs:
+    - {{ .Values.publicAccessCidr | quote }}
+{{- else }}
+  publicAccessCidrs: []
+{{- end }}
+  managedNodeGroup:
+    enabled: true
+    name: default
+    instanceTypes:
+      - t3.small
+    capacityType: ON_DEMAND
+    desiredSize: 2
+    minSize: 1
+    maxSize: 4
+    labels:
+      lifecycle: on-demand
+    taint: []
+  additionalNodeGroups:
+    - name: static
+      instanceTypes:
+        - t3.micro
+      capacityType: ON_DEMAND
+      desiredSize: 2
+      minSize: 2
+      maxSize: 2
+      labels:
+        lifecycle: static
+  addons:
+    enabled: true
+    items:
+      - name: vpc-cni
+        addonName: vpc-cni
+        serviceAccountRoleArn: ""
+      - name: kube-proxy
+        addonName: kube-proxy
+      - name: coredns
+        addonName: coredns
+      - name: pod-identity-agent
+        addonName: eks-pod-identity-agent
+        enabled: true
+  accessEntries:
+    enabled: true
+    entries:
+      - name: argocd
+        principalUser: admin
+        policyArn: arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy
+        accessScope:
+          type: cluster
+network:
+{{ .Values.network | toYaml | nindent 2 }}
+providerConfigRef:
+  name: default
+apps:
+{{ .Values.apps | toYaml | nindent 2 }}
+argocdClusterRegister:
+  kubernetesProviderConfigRef: kubernetes-management
+  argocdNamespace: argocd

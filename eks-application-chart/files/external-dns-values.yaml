@@ -1,0 +1,24 @@
+{{- $externalDns := .Values.externalDns | default dict }}
+{{- $sa := $externalDns.serviceAccount | default dict }}
+provider:
+  name: aws
+
+serviceAccount:
+  create: true
+{{- $roleArn := $sa.roleArn | default "" }}
+{{- if $roleArn }}
+  annotations:
+    eks.amazonaws.com/role-arn: {{ $roleArn | quote }}
+{{- end }}
+
+policy: {{ $externalDns.policy | default "upsert-only" | quote }}
+txtOwnerId: {{ $externalDns.txtOwnerId | default "" | quote }}
+{{- $domainFilters := $externalDns.domainFilters | default list }}
+{{- with $domainFilters }}
+domainFilters:
+{{ toYaml . | nindent 2 }}
+{{- end }}
+
+sources:
+  - service
+  - ingress
