@@ -17,6 +17,32 @@ Install the **root bootstrap Helm chart** on Rancher Desktop. It creates Argo CD
 
 The Rancher Desktop Kubernetes cluster is the **management cluster**. EKS clusters are **workload clusters**.
 
+## Use cases
+
+This platform is well suited for:
+
+- **EKS development** — spin up isolated clusters to test Kubernetes versions, addons, and platform changes without touching shared environments.
+- **EKS application development** — give application teams a dedicated cluster with the same platform stack (metrics-server, ingress, policies, etc.) they will see in higher environments.
+- **EKS platform management** — manage cluster shape, addons, and platform apps declaratively in Git; changes flow through Argo CD with audit history and repeatable rollouts.
+
+Everything follows **GitOps**: cluster definitions, platform toggles, and app versions live in this repository. Argo CD reconciles desired state automatically after each commit.
+
+### Create and destroy on demand
+
+Each cluster is a file under `eks-clusters-config/`. Adding a file provisions a cluster; removing it tears the cluster down (see [Cluster deletion](#cluster-deletion)). That gives teams flexibility to **create and destroy clusters as needed** instead of keeping long-lived dev environments running 24/7.
+
+### Cost-conscious workflows
+
+Development teams can **reduce AWS spend** by only running clusters when they are actively needed:
+
+| Goal | Action |
+|------|--------|
+| Start a dev cluster | Add or enable a cluster config (`enabled: true`) and sync |
+| Stop paying for a cluster | Delete the cluster config file and sync — EKS and node groups are removed in AWS |
+| Keep a config but pause new provisioning | Set `enabled: false` — does not delete an already-running cluster |
+
+Typical pattern: provision a cluster for a sprint or feature branch, run integration tests, then delete the config when work is done. Platform engineers use the same flow to validate chart or Crossplane changes on throwaway clusters.
+
 ---
 
 # Documentation
@@ -497,6 +523,46 @@ Each file under `eks-clusters-config/` defines:
 
 Requires `createEksCluster: true` and `enabled: true` in the cluster config file.
 
+### Cluster deletion
+
+Deleting a file from `eks-clusters-config/` (or setting `enabled: false` and removing it from the generator) triggers a **cascading GitOps teardown**. Argo CD resource finalizers ensure child resources are pruned before parent Applications are removed:
+
+| Application | Finalizer | What it waits for |
+|-------------|-----------|-------------------|
+| `eks-cluster-app-<name>` | `resources-finalizers.argocd.argoproj.io` | Nested `eks-cluster-chart-*` Application |
+| `eks-cluster-chart-<name>` | `resources-finalizers.argocd.argoproj.io` | Crossplane managed resources (EKS, node groups, IAM, SGs, cluster secret) |
+| `eks-platform-app-<name>` | `resources-finalizers.argocd.argoproj.io` | Platform app Applications on the EKS cluster |
+
+Crossplane resources use `deletionPolicy: Delete` (default), so the EKS cluster and related AWS resources are removed after the Crossplane CRs are pruned.
+
+```text
+Delete eks-clusters-config/<cluster>.yaml → commit & sync
+        │
+        ▼
+eks-cluster-app-<name> deleted (finalizer holds until children gone)
+        │
+        ▼
+eks-cluster-chart-<name> pruned → Crossplane CRs deleted
+        │
+        ├── EKS cluster, node groups, IAM, security groups removed in AWS
+        └── Argo CD cluster secret removed
+                │
+                ▼
+        eks-platform-app-<name> deleted → platform apps pruned from EKS
+```
+
+**`enabled: false` vs delete:** Setting `enabled: false` stops the ApplicationSet from generating the Application but does **not** remove an already-provisioned cluster. To tear down AWS resources, **delete the config file** and sync.
+
+EKS deletion can take several minutes. Monitor progress:
+
+```bash
+kubectl get applications -n argocd | grep <eksClusterName>
+kubectl get cluster.eks.aws.upbound.io -n crossplane-system
+kubectl get managed
+```
+
+See [eks-clusters-config/README.md](eks-clusters-config/README.md) for per-file details.
+
 ---
 
 # Platform Applications
@@ -575,6 +641,19 @@ Check pods:
 ```bash
 kubectl get pods -A
 ```
+
+### Application stuck in Deleting
+
+After removing a cluster config file, Applications may remain in `Deleting` while finalizers wait for child resources to be pruned. Inspect:
+
+```bash
+kubectl get application -n argocd eks-cluster-app-<name> -o yaml
+kubectl get application -n argocd eks-cluster-chart-<name> -o yaml
+kubectl get managed
+kubectl describe cluster.eks.aws.upbound.io <name> -n crossplane-system
+```
+
+Common causes: node groups still terminating, platform apps holding load balancers, or Crossplane provider errors. Resolve the underlying AWS/Crossplane issue; Argo CD will remove the Application once all managed resources are gone.
 
 ---
 

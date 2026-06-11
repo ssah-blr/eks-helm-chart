@@ -57,3 +57,5 @@ In production, values are merged from `files/eks-cluster-chart-values.yaml` (via
 ## Deletion policy
 
 `deletionPolicy` (default `Delete`) controls whether Crossplane removes AWS resources on uninstall. Set to `Orphan` in values to retain AWS resources.
+
+When a cluster config file is removed from `eks-clusters-config/`, the parent `eks-cluster-chart-<cluster>` Argo CD Application carries the `resources-finalizers.argocd.argoproj.io` finalizer (see `eks-application-chart/templates/eks-cluster-provision.yaml`). Argo CD waits for all Crossplane CRs from this chart to be pruned before removing the Application; with `deletionPolicy: Delete`, the EKS cluster and related AWS resources are deleted in AWS.

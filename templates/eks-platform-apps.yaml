@@ -21,6 +21,8 @@ spec:
   template:
     metadata:
       name: 'eks-platform-app-{{`{{ index .metadata.labels "platform.ssah.io/eks-cluster-name" }}`}}'
+      finalizers:
+        - resources-finalizers.argocd.argoproj.io
       labels:
         {{- include "common.labels" . | nindent 8 }}
         app.kubernetes.io/component: eks-platform

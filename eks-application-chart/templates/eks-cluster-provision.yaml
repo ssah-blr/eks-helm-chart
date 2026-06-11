@@ -4,9 +4,8 @@ kind: Application
 metadata:
   name: eks-cluster-chart-{{ .Values.eksClusterName }}
   namespace: argocd
-  # TEMPORARY: re-enable after cluster/nodegroup deletion testing
-  # finalizers:
-  #   - resources-finalizers.argocd.argoproj.io
+  finalizers:
+    - resources-finalizers.argocd.argoproj.io
   annotations:
     argocd.argoproj.io/sync-wave: "-85"
   labels:

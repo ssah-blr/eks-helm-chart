@@ -2,6 +2,8 @@
 
 Per-cluster definitions consumed by the `eks-clusters-apps` ApplicationSet (`templates/eks-clusters-apps.yaml`).
 
+Each file represents one EKS workload cluster. Teams use this layer for **EKS development**, **application development**, and **platform experimentation** — create a cluster when you need it, delete the file when you are done, and avoid paying for idle environments. All changes are GitOps-driven: commit, push, and Argo CD reconciles.
+
 ## Prerequisites (per cluster)
 
 Before enabling a cluster file:
@@ -16,7 +18,7 @@ Before enabling a cluster file:
 One YAML file per cluster, e.g. `test-eks-aps1.yaml`:
 
 ```yaml
-enabled: true                    # Set false to disable without deleting the file
+enabled: true                    # Set false to exclude from ApplicationSet (does not delete a running cluster)
 
 eksClusterName: test-eks-aps1
 clusterName: test-eks-aps1
@@ -79,9 +81,62 @@ eks-platform-apps ApplicationSet  (phase 2: platform apps)
 eks-platform-app-<name>         → workload apps on the EKS cluster
 ```
 
-Set `enabled: false` to stop provisioning without removing the file. To fully tear down, you may also need to delete Crossplane managed resources and sync with prune.
+## Cluster deletion
 
-## App toggles
+To fully tear down a cluster, **delete its config file** from `eks-clusters-config/` (or remove it from git) and sync Argo CD. Do not rely on `enabled: false` alone — that only stops future provisioning; it does not delete an existing EKS cluster.
+
+### Delete flow
+
+```text
+Delete eks-clusters-config/<cluster>.yaml → commit & sync
+        │
+        ▼
+eks-clusters-apps drops eks-cluster-app-<name>
+        │  (finalizer: resources-finalizers.argocd.argoproj.io)
+        ▼
+eks-cluster-chart-<name> Application pruned
+        │  (finalizer: resources-finalizers.argocd.argoproj.io)
+        ▼
+Crossplane CRs deleted (deletionPolicy: Delete)
+        │
+        ├── EKS cluster, node groups, IAM roles, security groups removed in AWS
+        └── Argo CD cluster secret removed
+                │
+                ▼
+eks-platform-apps drops eks-platform-app-<name>
+        │  (finalizer: resources-finalizers.argocd.argoproj.io)
+        ▼
+Platform app Applications pruned from the EKS cluster
+```
+
+Finalizers are configured on:
+
+- `templates/eks-clusters-apps.yaml` — generated `eks-cluster-app-*` Applications
+- `eks-application-chart/templates/eks-cluster-provision.yaml` — `eks-cluster-chart-*` Application
+- `templates/eks-platform-apps.yaml` — generated `eks-platform-app-*` Applications
+
+ApplicationSets also use `preserveResourcesOnDeletion: false` and automated sync with `prune: true`, so removed config files do not leave orphaned Applications.
+
+### Monitor teardown
+
+```bash
+kubectl get applications -n argocd | grep <eksClusterName>
+kubectl get cluster.eks.aws.upbound.io -n crossplane-system
+kubectl get managed
+```
+
+An Application stuck in `Deleting` usually means a finalizer is waiting for Crossplane or a child Application to finish pruning. Check the Application events and Crossplane managed resource status.
+
+EKS cluster deletion in AWS typically takes **5–15 minutes** after Crossplane CRs are removed.
+
+### Cost-saving tips
+
+- **Need a cluster today?** Set `enabled: true`, commit, and sync — provisioning starts automatically.
+- **Done for the week?** Delete the config file and sync — the cluster and node groups are torn down, so EC2 and EKS charges stop.
+- **Planning ahead?** Keep the file in git with `enabled: false` as a template; flip to `true` when the team is ready to provision again.
+- **Per-app savings:** Disable optional platform apps (`apps.prometheus.enabled: false`, etc.) in the cluster config to reduce resource usage on clusters that stay up.
+
+---
 
 | Key | Application |
 |-----|-------------|
